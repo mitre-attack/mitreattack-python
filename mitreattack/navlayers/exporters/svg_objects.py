@@ -435,10 +435,9 @@ class SVG_Technique:
         g.append(tech)
         g.append(text)
         new_offset = height
-        excluded_ids = [str(t[0]) + str(t[1]) for t in exclude]
         count = 0
         for entry in subtechniques:
-            if (str(entry.id) + str(tactic)) in excluded_ids:
+            if any(t[0] == entry.id and (t[1] is False or t[1] == tactic) for t in exclude):
                 continue
             count += 1
             gp = G(tx=width / 5, ty=new_offset)
