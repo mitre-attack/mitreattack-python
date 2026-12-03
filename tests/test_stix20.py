@@ -6,6 +6,8 @@ including DataComponent, DataSource, Matrix, Tactic, Asset, Analytic,
 DetectionStrategy, and the StixObjectFactory.
 """
 
+import json
+
 import pytest
 import stix2
 import stix2.exceptions
@@ -117,3 +119,34 @@ class TestCustomAttackObjects:
 
         assert detection_strategy.name == name
         assert detection_strategy.type == "x-mitre-detection-strategy"
+
+
+@pytest.mark.parametrize(
+    "cls, stix_type",
+    [
+        (Matrix, "x-mitre-matrix"),
+        (Tactic, "x-mitre-tactic"),
+        (DataSource, "x-mitre-data-source"),
+        (DataComponent, "x-mitre-data-component"),
+        (Asset, "x-mitre-asset"),
+        (Analytic, "x-mitre-analytic"),
+        (DetectionStrategy, "x-mitre-detection-strategy"),
+    ],
+)
+def test_custom_objects_serialize(cls, stix_type):
+    """Custom ATT&CK objects serialize to JSON through stix2, so print() and str() work (#207)."""
+    obj = cls(name="Example")
+
+    compact = obj.serialize()
+    assert json.loads(compact)["type"] == stix_type
+    assert json.loads(compact)["name"] == "Example"
+    assert "\n" not in compact
+
+    pretty = obj.serialize(pretty=True)
+    assert json.loads(pretty) == json.loads(compact)
+    assert "\n" in pretty
+
+    # positional pretty, as used by MitreAttackData.print_stix_object
+    assert obj.serialize(True) == pretty
+
+    assert json.loads(str(obj))["id"] == obj.id
