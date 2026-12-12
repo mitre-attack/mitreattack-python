@@ -20,6 +20,7 @@ from mitreattack.navlayers import (
     LinkDiv,
     Metadata,
     MetaDiv,
+    SVGConfig,
     Technique,
     ToExcel,
     ToSvg,
@@ -65,7 +66,6 @@ def test_colormap_export(tmp_path: Path, memstore_enterprise_latest: MemoryStore
     assert svg_output.exists()
 
 
-@pytest.mark.skip(reason="For some reason there is a Unicode decode error here, possibly with the test data?")
 def test_config_load(tmp_path: Path, memstore_enterprise_latest: MemoryStore):
     """Test loading a SVG config."""
     lay = Layer(testing_data.example_layer_v3_all)
@@ -74,10 +74,33 @@ def test_config_load(tmp_path: Path, memstore_enterprise_latest: MemoryStore):
     svg_output = tmp_path / "example.svg"
 
     svg_exporter = ToSvg(domain=lay.layer.domain, source="memorystore", resource=memstore_enterprise_latest)
-    svg_exporter.config.load_from_file("resources/demo.json")
+    svg_exporter.config.load_from_file(Path(__file__).parent / "resources" / "demo.json")
+    assert svg_exporter.config.font == "monospace"
     svg_exporter.to_svg(layerInit=lay, filepath=str(svg_output))
 
     assert Path(svg_output).exists()
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_svg_config_encodings(tmp_path: Path, encoding: str):
+    """Read JSON configurations from editors and previous exporter versions."""
+    path = tmp_path / "config.json"
+    path.write_text('{"width": 16, "showHeader": false}', encoding=encoding)
+
+    config = SVGConfig()
+    config.load_from_file(path)
+    assert config.width == 16
+    assert config.showHeader is False
+
+
+def test_svg_config_save_utf8(tmp_path: Path):
+    """New configurations should also be readable by UTF-8 JSON consumers."""
+    path = tmp_path / "config.json"
+    SVGConfig(width=19).save_to_file(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["width"] == 19
+    config = SVGConfig()
+    config.load_from_file(path)
+    assert config.width == 19
 
 
 @pytest.mark.slow
