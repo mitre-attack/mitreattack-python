@@ -341,7 +341,11 @@ class MatrixGen:
                     matrix_obj[(row, column)] = elname
                     sat = False
                     for entry in range(0, len(st)):
-                        if st[entry] == tid and (s_tacs[entry] is False or self.convert(s_tacs[entry]) == c_name):
+                        if (
+                            st[entry] == tid
+                            and stechs.get(tid)
+                            and (s_tacs[entry] is False or self.convert(s_tacs[entry]) == c_name)
+                        ):
                             # this tech has enabled subtechs
                             to_add.append((row, tid))
                             row += len(stechs[tid])
