@@ -128,6 +128,9 @@ class ToExcel:
                 tac = p_tactic
                 if tac is None:
                     tac = "(none)"
+                if layer.layer.filters and self.raw_handle.is_platform_filtered(tech.techniqueID, p_tactic):
+                    print(f"NOTE! Technique/Tactic {tech.techniqueID}/{tac} is excluded by the platform filter.")
+                    continue
                 if coords:
                     print(
                         "WARNING! Technique/Tactic "
