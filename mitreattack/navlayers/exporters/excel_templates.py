@@ -134,6 +134,15 @@ class ExcelTemplates:
         self.codex = self.h.get_matrix(self.mode, filters=filters)
         return self._build_raw(showName, showID, sort, scores, subtechs, exclude)
 
+    def is_platform_filtered(self, techniqueID, tactic=None):
+        """Return whether platform filtering removed this technique from the requested tactic."""
+
+        def contains(matrix):
+            columns = (col for col in matrix if tactic is None or col.tactic.name == self.h.convert(tactic))
+            return bool(self.h._get_name(columns, techniqueID))
+
+        return not contains(self.codex) and contains(self.h.get_matrix(self.mode))
+
     def retrieve_coords(self, techniqueID, tactic=None):
         """Locate the openpyxl coordinates of the provided technique for the currently loaded matrix.
 

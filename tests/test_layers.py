@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 from stix2 import MemoryStore
 
 from mitreattack.navlayers import (
@@ -44,6 +45,45 @@ def test_depreciated_tactics_export(tmp_path: Path, memstore_enterprise_latest: 
 
     assert xlsx_output.exists()
     assert svg_output.exists()
+
+
+@pytest.mark.parametrize(
+    ("parent_id", "filtered_id", "has_visible_children"),
+    [
+        ("T1078", "T1078.004", True),
+        ("T1020", "T1020.001", False),
+    ],
+)
+def test_excel_platform_filtered_subtechniques(
+    tmp_path: Path, memstore_enterprise_latest: MemoryStore, capsys, parent_id, filtered_id, has_visible_children
+):
+    """Keep expanded parents and distinguish filtered sub-techniques from unknown ones."""
+    unknown_id = f"{parent_id}.999"
+    layer = Layer(
+        {
+            "name": "Filtered layer",
+            "domain": "enterprise-attack",
+            "filters": {"platforms": ["Windows", "macOS"]},
+            "layout": {"showID": True, "showName": False},
+            "techniques": [
+                {"techniqueID": parent_id, "showSubtechniques": True, "comment": "Visible"},
+                {"techniqueID": filtered_id, "comment": "Filtered"},
+                {"techniqueID": unknown_id},
+            ],
+        }
+    )
+    output = tmp_path / "filtered.xlsx"
+    exporter = ToExcel(source="memorystore", resource=memstore_enterprise_latest)
+    exporter.to_xlsx(layer, filepath=output)
+
+    messages = capsys.readouterr().out
+    assert f"{filtered_id}/(none) is excluded by the platform filter" in messages
+    assert f"{unknown_id}/(none) seems malformed" in messages
+    workbook = load_workbook(output)
+    cells = {cell.value: cell for row in workbook.active for cell in row if cell.value}
+    assert cells[parent_id].comment.text == "Visible"
+    assert filtered_id not in cells
+    assert any(key.startswith(f"{parent_id}.") for key in cells) == has_visible_children
 
 
 def test_colormap_export(tmp_path: Path, memstore_enterprise_latest: MemoryStore):
