@@ -52,9 +52,14 @@ class CustomStixObject(object):
             raise AttributeError("x_mitre_version attribute is missing")
         return version
 
-    def serialize(self, pretty: bool = True) -> str:
-        """Serialize the object to a JSON string."""
-        raise NotImplementedError("serialize() should be provided by the STIX2 base class.")
+    def serialize(self, *args, **kwargs) -> str:
+        """Serialize the object to a JSON string.
+
+        The ``@CustomObject`` decorator puts this class ahead of the STIX2 base class in the
+        method resolution order, so this method must hand off to the STIX2 implementation.
+        Arguments are passed through unchanged; see ``stix2.serialization.serialize``.
+        """
+        return super().serialize(*args, **kwargs)
 
 
 def StixObjectFactory(data: dict) -> Union[CustomStixObject, stix2.v20.sdo._DomainObject, dict[str, Any]]:
