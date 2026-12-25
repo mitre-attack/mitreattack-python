@@ -238,6 +238,43 @@ class SvgTemplates:
         )
         return legend_block
 
+    @staticmethod
+    def _matches_entry(entries, technique_id, tactic_shortname):
+        """Return True if a (technique_id, tactic) tuple matches any entry."""
+        return any(
+            entry[0] == technique_id and (entry[1] is False or entry[1] == tactic_shortname) for entry in entries
+        )
+
+    @staticmethod
+    def _should_expand_all(config, layer):
+        """Return True when config or layer layout requests expanding all subtechniques."""
+        if config.showSubtechniques == "all":
+            return True
+        return (
+            config.showSubtechniques == "expanded"
+            and layer is not None
+            and layer.layout is not None
+            and layer.layout.expandedSubtechniques == "all"
+        )
+
+    @staticmethod
+    def _disabled_entries(layer):
+        """Return (techniqueID, tactic_or_False) tuples for explicitly disabled techniques."""
+        disabled = []
+        if layer is not None and layer.techniques:
+            for entry in layer.techniques:
+                if entry.enabled is False:
+                    disabled.append((entry.techniqueID, entry.tactic if entry.tactic else False))
+        return disabled
+
+    def _is_subtechniques_expanded(self, technique_id, tactic_shortname, config, subtechs, disabled):
+        """Return True when subtechniques for a technique should be displayed."""
+        if config.showSubtechniques == "none":
+            return False
+        if self._should_expand_all(config, self.lhandle):
+            return not self._matches_entry(disabled, technique_id, tactic_shortname)
+        return self._matches_entry(subtechs, technique_id, tactic_shortname)
+
     def get_tactic(
         self, tactic, height, width, config, colors=None, scores=None, subtechs=None, exclude=None, mode=(True, False)
     ):
@@ -265,8 +302,8 @@ class SvgTemplates:
             exclude = []
         column = G(ty=2)
         tactic_name = tactic.tactic.name
-        excluded_ids = [str(t[0]) + str(t[1]) for t in exclude]
-        subtech_ids = [str(s[0]) + str(s[1]) for s in subtechs]
+        tactic_shortname = self.h.convert(tactic_name)
+        disabled = self._disabled_entries(self.lhandle)
 
         # copy scores to SVG
         offset = 0
@@ -274,15 +311,15 @@ class SvgTemplates:
             self._copy_scores(tactic.subtechniques[id], scores, tactic_name, exclude)
 
         for technique in tactic.techniques:
-            if (str(technique.id) + str(self.h.convert(tactic_name))) in excluded_ids:
+            if self._matches_entry(exclude, technique.id, tactic_shortname):
                 continue
             self._copy_scores([technique], scores, tactic_name, exclude)
-            if (str(technique.id) + str(self.h.convert(tactic_name))) in subtech_ids:
+            if self._is_subtechniques_expanded(technique.id, tactic_shortname, config, subtechs, disabled):
                 technique_svg, offset = self.get_tech(
                     offset,
                     mode,
                     technique,
-                    tactic=self.h.convert(tactic_name),
+                    tactic=tactic_shortname,
                     subtechniques=tactic.subtechniques.get(technique.id, []),
                     exclude=exclude,
                     colors=colors,
@@ -296,7 +333,7 @@ class SvgTemplates:
                     offset,
                     mode,
                     technique,
-                    tactic=self.h.convert(tactic_name),
+                    tactic=tactic_shortname,
                     subtechniques=[],
                     exclude=exclude,
                     colors=colors,
@@ -423,19 +460,18 @@ class SvgTemplates:
 
         # count number of included techniques for each tactic
         lengths = []
+        disabled = self._disabled_entries(layer)
         for tactic in self.matrix:
-            num_techniques = len(tactic.techniques)
-
-            tactic_technique_ids = [technique.id for technique in tactic.techniques]
-            for technique_id, shortname in exclude:
-                if technique_id in tactic_technique_ids:
-                    if self.h.convert(shortname) == tactic.tactic.name or shortname is False:
-                        num_techniques -= 1
-
-            subtech_ids = [subtechnique[0] for subtechnique in subtechs]
-            for subtechnique in tactic.subtechniques:
-                if subtechnique in subtech_ids:
-                    num_techniques += len(tactic.subtechniques[subtechnique])
+            tactic_shortname = self.h.convert(tactic.tactic.name)
+            num_techniques = 0
+            for technique in tactic.techniques:
+                if self._matches_entry(exclude, technique.id, tactic_shortname):
+                    continue
+                num_techniques += 1
+                if self._is_subtechniques_expanded(technique.id, tactic_shortname, config, subtechs, disabled):
+                    for subtechnique in tactic.subtechniques.get(technique.id, []):
+                        if not self._matches_entry(exclude, subtechnique.id, tactic_shortname):
+                            num_techniques += 1
 
             lengths.append(num_techniques)
 
@@ -518,14 +554,14 @@ class SvgTemplates:
         :param exclude: List of excluded techniques
         :return: None - operates on the raw object itself
         """
-        excluded_ids = [str(t[0]) + str(t[1]) for t in exclude]
+        tactic_shortname = self.h.convert(tactic_name)
         for b in listing:
-            if (str(b.id) + str(tactic_name)) in excluded_ids:
+            if self._matches_entry(exclude, b.id, tactic_shortname):
                 b.score = None
                 continue
             found = False
             for y in scores:
-                if b.id == y[0] and (y[1] == self.h.convert(tactic_name) or not y[1]):
+                if b.id == y[0] and (y[1] == tactic_shortname or not y[1]):
                     b.score = y[2]
                     found = True
                     continue

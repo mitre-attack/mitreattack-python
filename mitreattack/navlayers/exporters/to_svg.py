@@ -472,25 +472,32 @@ class ToSvg:
         layer = deepcopy(layerInit)
 
         included_subs = []
-        if layer.layer.techniques:
+        if layer.layer.techniques and self.config.showSubtechniques != "none":
+            expand_annotated = (
+                self.config.showSubtechniques == "expanded"
+                and layer.layer.layout is not None
+                and layer.layer.layout.expandedSubtechniques == "annotated"
+            )
             for entry in layer.layer.techniques:
+                if entry.enabled is False:
+                    continue
+                tactic_val = entry.tactic if entry.tactic else False
                 if self.config.showSubtechniques == "expanded":
                     if entry.showSubtechniques:
-                        if not entry.enabled:
-                            continue
-                        if entry.tactic:
-                            included_subs.append((entry.techniqueID, entry.tactic))
-                        else:
-                            included_subs.append((entry.techniqueID, False))
+                        target = (entry.techniqueID, tactic_val)
+                        if target not in included_subs:
+                            included_subs.append(target)
+                    if expand_annotated and any(
+                        val is not None and val != "" and val != []
+                        for val in (entry.score, entry.color, entry.comment, entry.metadata, entry.links)
+                    ):
+                        target = (entry.techniqueID.split(".")[0], tactic_val)
+                        if target not in included_subs:
+                            included_subs.append(target)
                 elif self.config.showSubtechniques == "all":
-                    if not entry.enabled:
-                        continue
-                    if entry.tactic:
-                        included_subs.append((entry.techniqueID, entry.tactic))
-                    else:
-                        included_subs.append((entry.techniqueID, False))
-                else:  # none displayed
-                    pass
+                    target = (entry.techniqueID, tactic_val)
+                    if target not in included_subs:
+                        included_subs.append(target)
 
         excluded = []
         if layer.layer.hideDisabled:
