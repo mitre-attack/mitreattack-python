@@ -86,10 +86,9 @@ class SVGConfig:
 
         :param filename: The file to read from
         """
-        with open(filename, "r", encoding="utf-16") as fio:
-            raw = fio.read()
+        with open(filename, "rb") as fio:
+            self._data = json.load(fio)
 
-        self._data = json.loads(raw)
         for entry in self._data:
             patched = entry
             if not patched.startswith("_SVGConfig__"):
@@ -126,7 +125,7 @@ class SVGConfig:
             border=self.border,
             fontSize=self.fontSize,
         )
-        with open(filename, "w", encoding="utf-16") as file:
+        with open(filename, "w", encoding="utf-8") as file:
             json.dump(out, file, ensure_ascii=False)
 
     def __str__(self):
