@@ -264,7 +264,7 @@ class MatrixGen:
             return codex
         if mode == 1:
             for colm in codex:
-                colm.technique.reverse()
+                colm.techniques.reverse()
                 for sub in colm.subtechniques:
                     colm.subtechniques[sub].reverse()
             return codex
