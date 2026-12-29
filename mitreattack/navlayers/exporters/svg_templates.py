@@ -1,15 +1,19 @@
 """Contains SvgTemplates class."""
 
+import colorsys
+
 import drawsvg
 
 from mitreattack.navlayers.core.filter import Filter
 from mitreattack.navlayers.core.gradient import Gradient
 from mitreattack.navlayers.exporters.matrix_gen import MatrixGen
 from mitreattack.navlayers.exporters.svg_objects import (
+    Cell,
     G,
     SVG_HeaderBlock,
     SVG_Technique,
     Text,
+    _hex_to_rgb,
     _optimalFontSize,
     convertToPx,
 )
@@ -459,6 +463,23 @@ class SvgTemplates:
         # create SVG object
         svg_glob = G(tx=border)
 
+        show_tactic_bg = (
+            config.showTacticRowBackground
+            if config.showTacticRowBackground is not None
+            else bool(layer.showTacticRowBackground)
+        )
+        tactic_bg_color = (
+            config.tacticRowBackground
+            if config.tacticRowBackground is not None
+            else (layer.tacticRowBackground or "#dddddd")
+        )
+        tactic_rgb = _hex_to_rgb(tactic_bg_color) if show_tactic_bg else None
+        tactic_text_fill = None
+        if tactic_rgb is not None:
+            hls = colorsys.rgb_to_hls(tactic_rgb[0], tactic_rgb[1], tactic_rgb[2])
+            if hls[1] < 127.5:
+                tactic_text_fill = "white"
+
         # build SVG
         index = 0
         incre = technique_width + 1.1 * border
@@ -474,9 +495,20 @@ class SvgTemplates:
 
             # create header text
             header_glob = G(tx=index, ty=header_offset)
+            if show_tactic_bg:
+                header_bg = Cell(
+                    technique_height,
+                    technique_width,
+                    tactic_rgb,
+                    tBC=config.tableBorderColor,
+                    ctype="TacticHeader",
+                )
+                header_glob.append(header_bg)
             text_glob = G(tx=technique_width / 2, ty=technique_height / 2)
             font_size, _ = _optimalFontSize(displayStr, technique_width, technique_height, config.fontSize)
-            text = Text(ctype="TacticName", font_size=font_size, text=displayStr, position="middle")
+            text = Text(
+                ctype="TacticName", font_size=font_size, text=displayStr, position="middle", fill=tactic_text_fill
+            )
             text_glob.append(text)
             header_glob.append(text_glob)
 

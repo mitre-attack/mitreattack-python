@@ -10,6 +10,25 @@ from PIL import ImageFont
 from mitreattack.navlayers.core.gradient import Gradient
 
 
+def _hex_to_rgb(hex_color, default=(221, 221, 221)):
+    """Convert a hex color string to an RGB tuple.
+
+    :param hex_color: Hex color string (#RGB, #RRGGBB, or #RRGGBBAA)
+    :param default: Fallback RGB tuple if hex_color is invalid
+    :return: Tuple of (R, G, B) integers
+    """
+    if not isinstance(hex_color, str) or not hex_color.startswith("#"):
+        return default
+    stripped = hex_color[1:]
+    if len(stripped) == 3:
+        stripped = "".join(ch * 2 for ch in stripped)
+    elif len(stripped) == 8:
+        stripped = stripped[:6]
+    if len(stripped) != 6 or not all(c in "0123456789abcdefABCDEF" for c in stripped):
+        return default
+    return tuple(int(stripped[i : i + 2], 16) for i in (0, 2, 4))
+
+
 def convertToPx(quantity, unit):
     """Convert values to pixels.
 

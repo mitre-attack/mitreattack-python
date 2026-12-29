@@ -37,6 +37,8 @@ class SVGConfig:
         showDomain=True,
         border=0.104,
         fontSize=4,
+        showTacticRowBackground=None,
+        tacticRowBackground=None,
     ):
         """Define parameters to configure SVG export.
 
@@ -58,7 +60,9 @@ class SVGConfig:
         :param showAbout: Whether or not to show the About Header Block
         :param showDomain: Whether or not to show the Domain Version Header Block
         :param border: What default border width to use
-        :param font: What font size to use
+        :param fontSize: What font size to use
+        :param showTacticRowBackground: Whether to show a background for tactic headers (defaults to layer setting)
+        :param tacticRowBackground: Hex color for tactic header backgrounds (defaults to layer setting or #dddddd)
 
         """
         self.width = width
@@ -80,6 +84,10 @@ class SVGConfig:
         self.showAbout = showAbout
         self.border = border
         self.fontSize = fontSize
+        self.__showTacticRowBackground = None
+        self.__tacticRowBackground = None
+        self.showTacticRowBackground = showTacticRowBackground
+        self.tacticRowBackground = tacticRowBackground
 
     def load_from_file(self, filename=""):
         """Load config from a json file.
@@ -125,6 +133,8 @@ class SVGConfig:
             showAbout=self.showAbout,
             border=self.border,
             fontSize=self.fontSize,
+            showTacticRowBackground=self.showTacticRowBackground,
+            tacticRowBackground=self.tacticRowBackground,
         )
         with open(filename, "w", encoding="utf-16") as file:
             json.dump(out, file, ensure_ascii=False)
@@ -150,7 +160,9 @@ class SVGConfig:
             f"- showFilters: {self.showFilters}\n"
             f"- showAbout: {self.showAbout}\n"
             f"- border: {self.border}\n"
-            f"- fontSize: {self.fontSize}"
+            f"- fontSize: {self.fontSize}\n"
+            f"- showTacticRowBackground: {self.showTacticRowBackground}\n"
+            f"- tacticRowBackground: {self.tacticRowBackground}"
         )
 
     @property
@@ -429,6 +441,45 @@ class SVGConfig:
             self.__border = border
         else:
             print(f"[Warning] - Unable to set border to {border}: not a float")
+
+    @property
+    def showTacticRowBackground(self):
+        """Show Tactic Row Background getter."""
+        return self.__showTacticRowBackground
+
+    @showTacticRowBackground.setter
+    def showTacticRowBackground(self, showTacticRowBackground):
+        """Show Tactic Row Background setter."""
+        if showTacticRowBackground is None or isinstance(showTacticRowBackground, bool):
+            self.__showTacticRowBackground = showTacticRowBackground
+        else:
+            print(f"[Warning] - Unable to set showTacticRowBackground to {showTacticRowBackground}: not a bool or None")
+
+    @property
+    def tacticRowBackground(self):
+        """Tactic Row Background getter."""
+        return self.__tacticRowBackground
+
+    @tacticRowBackground.setter
+    def tacticRowBackground(self, tacticRowBackground):
+        """Tactic Row Background setter."""
+        if tacticRowBackground is None:
+            self.__tacticRowBackground = None
+        elif (
+            isinstance(tacticRowBackground, str)
+            and tacticRowBackground.startswith("#")
+            and len(tacticRowBackground) in [4, 7, 9]
+            and all(c in "0123456789abcdefABCDEF" for c in tacticRowBackground[1:])
+        ):
+            self.__tacticRowBackground = tacticRowBackground
+        else:
+            if not isinstance(tacticRowBackground, str):
+                reason = "not a string or None"
+            elif not tacticRowBackground.startswith("#"):
+                reason = "not a valid code (does not start with #)"
+            else:
+                reason = "not a valid hex color code (#RGB, #RRGGBB, or #RRGGBBAA)"
+            print(f"[Warning] - Unable to set tacticRowBackground to {tacticRowBackground}: {reason}")
 
 
 class ToSvg:
