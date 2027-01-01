@@ -781,7 +781,9 @@ def defensive_mappings_cli(
     """Write technique-to-log-source mappings from a local ATT&CK STIX bundle as CSV."""
     src = MemoryStore()
     src.load_from_file(str(stix_file))
-    stixToDf.techniqueDetectionLogSourcesDf(src).to_csv(sys.stdout, index=False)
+    # Bypass the console code page and newline translation when redirecting to a file.
+    output = getattr(sys.stdout, "buffer", sys.stdout)
+    stixToDf.techniqueDetectionLogSourcesDf(src).to_csv(output, index=False, encoding="utf-8", lineterminator="\n")
 
 
 @app.command("from-stix")

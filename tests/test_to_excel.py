@@ -807,7 +807,7 @@ def test_enterprise_latest_smoke(tmp_path: Path, memstore_enterprise_latest: sti
 
 
 @pytest.mark.parametrize("revoked", [False, True])
-def test_defensive_mappings_cli(tmp_path, revoked):
+def test_defensive_mappings_cli(tmp_path, revoked, monkeypatch):
     """Export active mappings and ignore missing analytics and revoked relationships."""
 
     def obj(kind, name, **fields):
@@ -830,7 +830,7 @@ def test_defensive_mappings_cli(tmp_path, revoked):
         external_references=refs("AN0001"),
         x_mitre_platforms=["Linux"],
         x_mitre_log_source_references=[
-            {"name": "Local audit", "channel": "events", "x_mitre_data_component_ref": component["id"]}
+            {"name": "Local audit", "channel": "東京", "x_mitre_data_component_ref": component["id"]}
         ],
     )
     strategy = obj(
@@ -873,8 +873,16 @@ def test_defensive_mappings_cli(tmp_path, revoked):
                 "analytic_id": analytic["id"],
                 "platforms": "Linux",
                 "log_source_name": "Local audit",
-                "channel": "events",
+                "channel": "東京",
                 "data_component_attack_id": "DC0001",
                 "data_component_id": component["id"],
             }
         ]
+
+        # Windows can redirect stdout through a legacy code page with CRLF translation.
+        raw = io.BytesIO()
+        with io.TextIOWrapper(raw, encoding="cp1252", newline="\r\n") as stdout, monkeypatch.context() as mp:
+            mp.setattr("sys.stdout", stdout)
+            attackToExcel.defensive_mappings_cli(path)
+            stdout.flush()
+            assert raw.getvalue() == result.stdout.encode("utf-8")
